@@ -1,0 +1,1251 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student KPI Insights Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --panel: #ffffff;
+      --ink: #172033;
+      --muted: #607089;
+      --line: #d9e1ef;
+      --brand: #164e63;
+      --brand2: #0f766e;
+      --danger: #b42318;
+      --warn: #b54708;
+      --good: #027a48;
+      --soft-blue: #e0f2fe;
+      --soft-green: #dcfce7;
+      --soft-red: #fee4e2;
+      --soft-amber: #fef0c7;
+      --shadow: 0 8px 28px rgba(16, 24, 40, .08);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    #app {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    header.hero {
+      background: linear-gradient(135deg, #113244 0%, #0f766e 100%);
+      color: white;
+      padding: 26px 28px;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.6rem, 2.5vw, 2.35rem);
+      letter-spacing: -0.03em;
+    }
+
+    .hero p {
+      margin: 0;
+      color: rgba(255,255,255,.82);
+      max-width: 1100px;
+      line-height: 1.5;
+    }
+
+    .toolbar, .filters, .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .toolbar {
+      padding: 16px;
+      display: grid;
+      grid-template-columns: minmax(280px, 1fr) auto auto;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .upload {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .file-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1px dashed #94a3b8;
+      border-radius: 12px;
+      background: #f8fafc;
+      color: #334155;
+      cursor: pointer;
+      font-weight: 650;
+    }
+
+    input[type="file"] { display: none; }
+
+    .status {
+      color: var(--muted);
+      font-size: .92rem;
+    }
+
+    button, select, input[type="search"], input[type="number"] {
+      border: 1px solid #cbd5e1;
+      background: white;
+      color: var(--ink);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 750;
+      transition: transform .08s ease, box-shadow .12s ease, background .12s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(15, 23, 42, .10);
+    }
+
+    button.primary {
+      background: var(--brand);
+      color: white;
+      border-color: var(--brand);
+    }
+
+    button.secondary {
+      background: #eef6f8;
+      color: #134e4a;
+      border-color: #b6dfe3;
+    }
+
+    .filters {
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(6, minmax(140px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .control {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .control label {
+      color: #475569;
+      font-size: .82rem;
+      font-weight: 750;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    .thresholds {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .thresholds input { min-width: 0; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(160px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+      min-height: 118px;
+    }
+
+    .card .label {
+      color: var(--muted);
+      font-size: .82rem;
+      font-weight: 760;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+    }
+
+    .card .value {
+      font-size: 2rem;
+      font-weight: 850;
+      letter-spacing: -.04em;
+      margin-top: 8px;
+    }
+
+    .card .sub {
+      color: var(--muted);
+      font-size: .88rem;
+      margin-top: 4px;
+      line-height: 1.35;
+    }
+
+    .panel {
+      padding: 18px;
+      margin-bottom: 18px;
+      overflow: hidden;
+    }
+
+    .panel-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+
+    .panel-title h2 {
+      margin: 0;
+      font-size: 1.12rem;
+      letter-spacing: -.01em;
+    }
+
+    .panel-title .hint {
+      color: var(--muted);
+      font-size: .9rem;
+    }
+
+    .table-wrap {
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      min-width: 860px;
+      background: white;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e5e7eb;
+      text-align: left;
+      white-space: nowrap;
+      font-size: .94rem;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #f8fafc;
+      color: #344054;
+      font-size: .78rem;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    th.no-sort { cursor: default; }
+
+    tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: #f8fafc; }
+
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-weight: 800;
+      font-size: .82rem;
+      border: 1px solid transparent;
+      min-width: 36px;
+    }
+    .pill.low { background: var(--soft-red); color: var(--danger); border-color: #fecdca; }
+    .pill.meet { background: var(--soft-amber); color: var(--warn); border-color: #fedf89; }
+    .pill.high { background: var(--soft-green); color: var(--good); border-color: #a6f4c5; }
+    .band {
+      font-weight: 800;
+      border-radius: 999px;
+      padding: 4px 10px;
+      display: inline-block;
+      font-size: .82rem;
+    }
+    .band.low { background: var(--soft-red); color: var(--danger); }
+    .band.meet { background: var(--soft-amber); color: var(--warn); }
+    .band.high { background: var(--soft-green); color: var(--good); }
+
+    .insights {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .insight {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px;
+      background: #fbfdff;
+      line-height: 1.45;
+    }
+
+    .insight strong { display: block; margin-bottom: 4px; }
+    .muted { color: var(--muted); }
+    .print-only, #classPrintArea { display: none; }
+
+    .empty {
+      padding: 28px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    @media (max-width: 1120px) {
+      .toolbar { grid-template-columns: 1fr; }
+      .filters { grid-template-columns: repeat(2, 1fr); }
+      .grid { grid-template-columns: repeat(2, 1fr); }
+      .insights { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 10mm;
+      }
+
+      body {
+        background: white;
+        color: black;
+      }
+
+      #app {
+        max-width: none;
+        padding: 0;
+      }
+
+      .no-print, .toolbar, .filters {
+        display: none !important;
+      }
+
+      header.hero, .toolbar, .filters, .panel, .card {
+        box-shadow: none !important;
+      }
+
+      header.hero {
+        background: white !important;
+        color: black;
+        border: 1px solid #ddd;
+        padding: 12px 14px;
+        margin-bottom: 10px;
+      }
+
+      .hero p { color: #444; }
+
+      .grid {
+        grid-template-columns: repeat(6, 1fr);
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+
+      .card {
+        min-height: 0;
+        padding: 10px;
+        border-radius: 8px;
+      }
+
+      .card .value { font-size: 1.25rem; }
+      .card .sub { font-size: .72rem; }
+
+      .panel {
+        border-radius: 8px;
+        padding: 10px;
+        margin-bottom: 10px;
+        page-break-inside: avoid;
+      }
+
+      table {
+        min-width: auto;
+        font-size: 9pt;
+      }
+
+      th, td {
+        padding: 5px 6px;
+        font-size: 8.5pt;
+      }
+
+      th {
+        position: static;
+        background: #f2f4f7 !important;
+      }
+
+      .table-wrap {
+        overflow: visible;
+        border-radius: 8px;
+      }
+
+      body.printing-classes #app {
+        display: none !important;
+      }
+
+      body.printing-classes #classPrintArea {
+        display: block !important;
+      }
+
+      body.printing-overview #classPrintArea {
+        display: none !important;
+      }
+
+      .class-report {
+        display: block;
+        break-after: page;
+        page-break-after: always;
+        padding: 0;
+      }
+
+      .class-report:last-child {
+        break-after: auto;
+        page-break-after: auto;
+      }
+
+      .print-header {
+        display: flex;
+        justify-content: space-between;
+        border-bottom: 2px solid #111;
+        padding-bottom: 8px;
+        margin-bottom: 10px;
+      }
+
+      .print-header h1 {
+        margin: 0;
+        font-size: 18pt;
+      }
+
+      .print-meta {
+        font-size: 9pt;
+        color: #444;
+        text-align: right;
+      }
+
+      .print-kpis {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+
+      .print-kpi {
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        padding: 6px;
+      }
+
+      .print-kpi .k {
+        font-size: 8pt;
+        text-transform: uppercase;
+        color: #555;
+        font-weight: 800;
+      }
+
+      .print-kpi .v {
+        font-size: 14pt;
+        font-weight: 900;
+      }
+
+      tr {
+        page-break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header class="hero">
+      <h1>Student KPI Insights Dashboard</h1>
+      <p>Analyse GradeBand outcomes by student, subject and class. Upload the same two-row export format, filter the cohort, sort the tables, print the filtered overview, or print one report page per class.</p>
+    </header>
+
+    <section class="toolbar no-print" aria-label="Dashboard actions">
+      <div class="upload">
+        <label class="file-label">
+          Upload Excel or CSV
+          <input id="fileInput" type="file" accept=".xlsx,.xls,.csv">
+        </label>
+        <span id="fileStatus" class="status">Loaded embedded data from data.xlsx</span>
+      </div>
+      <button class="primary" id="printOverviewBtn" type="button">Print overview</button>
+      <button class="secondary" id="printClassesBtn" type="button">Print reports by class</button>
+    </section>
+
+    <section class="filters no-print" aria-label="Filters and thresholds">
+      <div class="control">
+        <label for="gradeFilter">Grade</label>
+        <select id="gradeFilter"></select>
+      </div>
+      <div class="control">
+        <label for="classFilter">Class</label>
+        <select id="classFilter"></select>
+      </div>
+      <div class="control">
+        <label for="bandFilter">Performance</label>
+        <select id="bandFilter">
+          <option value="all">All performance bands</option>
+          <option value="Below expectation">Below expectation</option>
+          <option value="Meeting">Meeting</option>
+          <option value="Exceeding">Exceeding</option>
+        </select>
+      </div>
+      <div class="control">
+        <label for="searchInput">Search student</label>
+        <input id="searchInput" type="search" placeholder="Type a student name">
+      </div>
+      <div class="control">
+        <label for="sortSelect">Sort table by</label>
+        <select id="sortSelect"></select>
+      </div>
+      <div class="control">
+        <label>Thresholds</label>
+        <div class="thresholds">
+          <input id="belowMax" type="number" step="1" value="4" title="Below expectation is less than or equal to this value">
+          <input id="meetMin" type="number" step="1" value="5" title="Meeting is greater than or equal to this value">
+          <input id="exceedMin" type="number" step="1" value="6" title="Exceeding is greater than or equal to this value">
+        </div>
+      </div>
+    </section>
+
+    <section class="grid" id="kpiCards" aria-label="KPI summary"></section>
+
+    <section class="panel" id="insightsPanel">
+      <div class="panel-title">
+        <h2>Key insights</h2>
+        <span class="hint">Calculated from the currently filtered data</span>
+      </div>
+      <div class="insights" id="insights"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <h2>Subject KPI summary</h2>
+        <span class="hint">Click a column heading in the student table to sort</span>
+      </div>
+      <div class="table-wrap">
+        <table id="subjectTable"></table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <h2>Student grades by subject</h2>
+        <span id="resultCount" class="hint"></span>
+      </div>
+      <div class="table-wrap">
+        <table id="studentTable"></table>
+      </div>
+    </section>
+  </div>
+
+  <div id="classPrintArea"></div>
+
+  <script type="application/json" id="embeddedData">{"sourceFile": "data.xlsx", "generatedAt": "2026-06-22T10:40:41", "subjects": ["Listening and Speaking", "Mathematics", "Reading", "Science", "Viewing and Presenting", "Writing"], "records": [{"grade": 2, "class": "2MH", "studentName": "student name 1", "subjects": {"Listening and Speaking": 4, "Mathematics": 6, "Reading": 6, "Science": 5, "Viewing and Presenting": 5, "Writing": 6}}, {"grade": 2, "class": "2MH", "studentName": "student name 2", "subjects": {"Listening and Speaking": 3, "Mathematics": 3, "Reading": 4, "Science": 4, "Viewing and Presenting": 4, "Writing": 3}}, {"grade": 2, "class": "2MH", "studentName": "student name 3", "subjects": {"Listening and Speaking": 5, "Mathematics": 6, "Reading": 6, "Science": 6, "Viewing and Presenting": 5, "Writing": 7}}, {"grade": 2, "class": "2MH", "studentName": "student name 4", "subjects": {"Listening and Speaking": 3, "Mathematics": 6, "Reading": 5, "Science": 5, "Viewing and Presenting": 5, "Writing": 5}}, {"grade": 2, "class": "2MH", "studentName": "student name 5", "subjects": {"Listening and Speaking": 3, "Mathematics": 5, "Reading": 4, "Science": 5, "Viewing and Presenting": 4, "Writing": 4}}, {"grade": 2, "class": "2MH", "studentName": "student name 6", "subjects": {"Listening and Speaking": 3, "Mathematics": 5, "Reading": 5, "Science": 5, "Viewing and Presenting": 4, "Writing": 5}}, {"grade": 2, "class": "2MH", "studentName": "student name 7", "subjects": {"Listening and Speaking": 3, "Mathematics": 3, "Reading": 2, "Science": 3, "Viewing and Presenting": 3, "Writing": 2}}, {"grade": 2, "class": "2MH", "studentName": "student name 8", "subjects": {"Listening and Speaking": 4, "Mathematics": 7, "Reading": 6, "Science": 7, "Viewing and Presenting": 5, "Writing": 5}}, {"grade": 2, "class": "2MH", "studentName": "student name 9", "subjects": {"Listening and Speaking": 3, "Mathematics": 4, "Reading": 4, "Science": 5, "Viewing and Presenting": 4, "Writing": 4}}, {"grade": 2, "class": "2MH", "studentName": "student name 10", "subjects": {"Listening and Speaking": 2, "Mathematics": 2, "Reading": 4, "Science": 3, "Viewing and Presenting": 3, "Writing": 4}}, {"grade": 2, "class": "2MH", "studentName": "student name 11", "subjects": {"Listening and Speaking": 3, "Mathematics": 4, "Reading": 4, "Science": 4, "Viewing and Presenting": 3, "Writing": 4}}, {"grade": 2, "class": "2MH", "studentName": "student name 12", "subjects": {"Listening and Speaking": 3, "Mathematics": 3, "Reading": 2, "Science": 3, "Viewing and Presenting": 3, "Writing": 2}}, {"grade": 2, "class": "2MH", "studentName": "student name 13", "subjects": {"Listening and Speaking": 3, "Mathematics": 6, "Reading": 6, "Science": 6, "Viewing and Presenting": 6, "Writing": 7}}, {"grade": 2, "class": "2MH", "studentName": "student name 14", "subjects": {"Listening and Speaking": 3, "Mathematics": 5, "Reading": 4, "Science": 5, "Viewing and Presenting": 4, "Writing": 4}}, {"grade": 2, "class": "2MH", "studentName": "student name 15", "subjects": {"Listening and Speaking": 3, "Mathematics": 5, "Reading": 4, "Science": 5, "Viewing and Presenting": 4, "Writing": 5}}, {"grade": 2, "class": "2MH", "studentName": "student name 16", "subjects": {"Listening and Speaking": 4, "Mathematics": 7, "Reading": 5, "Science": 6, "Viewing and Presenting": 5, "Writing": 5}}, {"grade": 2, "class": "2MH", "studentName": "student name 17", "subjects": {"Listening and Speaking": 3, "Mathematics": 3, "Reading": 3, "Science": 3, "Viewing and Presenting": 2, "Writing": 2}}, {"grade": 2, "class": "2MH", "studentName": "student name 18", "subjects": {"Listening and Speaking": 3, "Mathematics": 4, "Reading": 4, "Science": 5, "Viewing and Presenting": 4, "Writing": 3}}, {"grade": 2, "class": "2MH", "studentName": "student name 19", "subjects": {"Listening and Speaking": 4, "Mathematics": 6, "Reading": 5, "Science": 6, "Viewing and Presenting": 5, "Writing": 5}}, {"grade": 2, "class": "2MH", "studentName": "student name 20", "subjects": {"Listening and Speaking": 3, "Mathematics": 5, "Reading": 5, "Science": 5, "Viewing and Presenting": 4, "Writing": 5}}, {"grade": 2, "class": "2MH", "studentName": "student name 21", "subjects": {"Listening and Speaking": 5, "Mathematics": 7, "Reading": 6, "Science": 7, "Viewing and Presenting": 6, "Writing": 7}}, {"grade": 2, "class": "2MH", "studentName": "student name 22", "subjects": {"Listening and Speaking": 2, "Mathematics": 4, "Reading": 2, "Science": 3, "Viewing and Presenting": 3, "Writing": 2}}, {"grade": 2, "class": "2MH", "studentName": "student name 23", "subjects": {"Listening and Speaking": 4, "Mathematics": 5, "Reading": 6, "Science": 5, "Viewing and Presenting": 5, "Writing": 5}}, {"grade": 2, "class": "2MH", "studentName": "student name 24", "subjects": {"Listening and Speaking": 4, "Mathematics": 5, "Reading": 4, "Science": 5, "Viewing and Presenting": 5, "Writing": 5}}, {"grade": 2, "class": "2MH", "studentName": "student name 25", "subjects": {"Listening and Speaking": 3, "Mathematics": 4, "Reading": 4, "Science": 4, "Viewing and Presenting": 5, "Writing": 4}}, {"grade": 2, "class": "2MH", "studentName": "student name 26", "subjects": {"Listening and Speaking": 3, "Mathematics": 5, "Reading": 4, "Science": 4, "Viewing and Presenting": 4, "Writing": 4}}], "notes": {"excludedRows": "Rows where Class or Student Name was Total/blank, plus footer/filter rows.", "format": "Two header rows: subjects in row 1, Grade/Class/Student Name and GradeBand fields in row 2."}}</script>
+
+  <script>
+    const embeddedData = JSON.parse(document.getElementById("embeddedData").textContent);
+
+    const state = {
+      sourceFile: embeddedData.sourceFile || "embedded data",
+      records: embeddedData.records || [],
+      subjects: embeddedData.subjects || [],
+      sortKey: "studentName",
+      sortDir: "asc",
+      filtered: [],
+      thresholds: {
+        belowMax: 4,
+        meetMin: 5,
+        exceedMin: 6
+      }
+    };
+
+    const els = {
+      fileInput: document.getElementById("fileInput"),
+      fileStatus: document.getElementById("fileStatus"),
+      gradeFilter: document.getElementById("gradeFilter"),
+      classFilter: document.getElementById("classFilter"),
+      bandFilter: document.getElementById("bandFilter"),
+      searchInput: document.getElementById("searchInput"),
+      sortSelect: document.getElementById("sortSelect"),
+      belowMax: document.getElementById("belowMax"),
+      meetMin: document.getElementById("meetMin"),
+      exceedMin: document.getElementById("exceedMin"),
+      kpiCards: document.getElementById("kpiCards"),
+      insights: document.getElementById("insights"),
+      subjectTable: document.getElementById("subjectTable"),
+      studentTable: document.getElementById("studentTable"),
+      resultCount: document.getElementById("resultCount"),
+      printOverviewBtn: document.getElementById("printOverviewBtn"),
+      printClassesBtn: document.getElementById("printClassesBtn"),
+      classPrintArea: document.getElementById("classPrintArea")
+    };
+
+    function esc(value) {
+      return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+      }[char]));
+    }
+
+    function toNumber(value) {
+      if (value === null || value === undefined || value === "") return null;
+      const n = Number(value);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function unique(values) {
+      return [...new Set(values.filter(v => v !== null && v !== undefined && v !== ""))]
+        .sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }));
+    }
+
+    function pct(part, total) {
+      if (!total) return "0%";
+      return `${Math.round((part / total) * 100)}%`;
+    }
+
+    function avg(values) {
+      const nums = values.map(toNumber).filter(v => v !== null);
+      if (!nums.length) return null;
+      return nums.reduce((a, b) => a + b, 0) / nums.length;
+    }
+
+    function fmt(value, dp = 1) {
+      if (value === null || value === undefined || Number.isNaN(value)) return "—";
+      return Number(value).toFixed(dp);
+    }
+
+    function getSubjectValues(record) {
+      return state.subjects.map(subject => toNumber(record.subjects?.[subject])).filter(v => v !== null);
+    }
+
+    function metrics(record) {
+      const values = getSubjectValues(record);
+      const average = avg(values);
+      const belowCount = values.filter(v => v <= state.thresholds.belowMax).length;
+      const meetCount = values.filter(v => v >= state.thresholds.meetMin).length;
+      const exceedCount = values.filter(v => v >= state.thresholds.exceedMin).length;
+      const band = average === null
+        ? "No data"
+        : average >= state.thresholds.exceedMin
+          ? "Exceeding"
+          : average >= state.thresholds.meetMin
+            ? "Meeting"
+            : "Below expectation";
+      return {
+        average,
+        belowCount,
+        meetCount,
+        exceedCount,
+        band,
+        min: values.length ? Math.min(...values) : null,
+        max: values.length ? Math.max(...values) : null
+      };
+    }
+
+    function bandClass(band) {
+      if (band === "Exceeding") return "high";
+      if (band === "Meeting") return "meet";
+      return "low";
+    }
+
+    function gradePill(value) {
+      const n = toNumber(value);
+      if (n === null) return `<span class="muted">—</span>`;
+      const cls = n >= state.thresholds.exceedMin ? "high" : n >= state.thresholds.meetMin ? "meet" : "low";
+      return `<span class="pill ${cls}">${esc(n)}</span>`;
+    }
+
+    function setOptions(select, values, allLabel) {
+      const current = select.value || "all";
+      select.innerHTML = `<option value="all">${esc(allLabel)}</option>` +
+        values.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+      if ([...select.options].some(o => o.value === current)) {
+        select.value = current;
+      }
+    }
+
+    function populateControls() {
+      setOptions(els.gradeFilter, unique(state.records.map(r => r.grade)), "All grades");
+      setOptions(els.classFilter, unique(state.records.map(r => r.class)), "All classes");
+
+      const sortOptions = [
+        ["studentName", "Student name"],
+        ["class", "Class"],
+        ["grade", "Grade"],
+        ["average", "Average"],
+        ["belowCount", "Number of subjects below"]
+      ].concat(state.subjects.map(s => [`subject:${s}`, s]));
+
+      els.sortSelect.innerHTML = sortOptions
+        .map(([value, label]) => `<option value="${esc(value)}">${esc(label)}</option>`)
+        .join("");
+      els.sortSelect.value = state.sortKey;
+    }
+
+    function applyFilters() {
+      const grade = els.gradeFilter.value;
+      const className = els.classFilter.value;
+      const band = els.bandFilter.value;
+      const q = els.searchInput.value.trim().toLowerCase();
+
+      return state.records.filter(record => {
+        const m = metrics(record);
+        if (grade !== "all" && String(record.grade) !== grade) return false;
+        if (className !== "all" && String(record.class) !== className) return false;
+        if (band !== "all" && m.band !== band) return false;
+        if (q && !String(record.studentName).toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+
+    function sortRecords(records) {
+      const dir = state.sortDir === "asc" ? 1 : -1;
+      const key = state.sortKey;
+
+      return [...records].sort((a, b) => {
+        let av;
+        let bv;
+
+        if (key === "average" || key === "belowCount") {
+          av = metrics(a)[key];
+          bv = metrics(b)[key];
+        } else if (key.startsWith("subject:")) {
+          const subject = key.replace("subject:", "");
+          av = toNumber(a.subjects?.[subject]);
+          bv = toNumber(b.subjects?.[subject]);
+        } else {
+          av = a[key];
+          bv = b[key];
+        }
+
+        if (av === null || av === undefined) av = "";
+        if (bv === null || bv === undefined) bv = "";
+
+        if (typeof av === "number" && typeof bv === "number") return (av - bv) * dir;
+        return String(av).localeCompare(String(bv), undefined, { numeric: true }) * dir;
+      });
+    }
+
+    function currentData() {
+      return sortRecords(applyFilters());
+    }
+
+    function calculateSummary(records) {
+      const studentCount = records.length;
+      const classes = unique(records.map(r => r.class));
+      const subjectCount = state.subjects.length;
+      const allValues = records.flatMap(r => getSubjectValues(r));
+      const overallAvg = avg(allValues);
+      const studentMetrics = records.map(metrics);
+      const meetingStudents = studentMetrics.filter(m => m.average !== null && m.average >= state.thresholds.meetMin).length;
+      const exceedingStudents = studentMetrics.filter(m => m.average !== null && m.average >= state.thresholds.exceedMin).length;
+      const belowStudents = studentMetrics.filter(m => m.average !== null && m.average <= state.thresholds.belowMax).length;
+      return {
+        studentCount,
+        classCount: classes.length,
+        subjectCount,
+        overallAvg,
+        meetingStudents,
+        exceedingStudents,
+        belowStudents
+      };
+    }
+
+    function renderCards(records) {
+      const s = calculateSummary(records);
+      const cards = [
+        ["Students", s.studentCount, `${s.classCount} class${s.classCount === 1 ? "" : "es"} shown`],
+        ["Subjects", s.subjectCount, state.subjects.join(", ")],
+        ["Overall average", fmt(s.overallAvg, 2), "Mean GradeBand across visible subject results"],
+        ["Meet or exceed", pct(s.meetingStudents, s.studentCount), `${s.meetingStudents} student${s.meetingStudents === 1 ? "" : "s"} average ≥ ${state.thresholds.meetMin}`],
+        ["Exceeding", pct(s.exceedingStudents, s.studentCount), `${s.exceedingStudents} student${s.exceedingStudents === 1 ? "" : "s"} average ≥ ${state.thresholds.exceedMin}`],
+        ["Below expectation", pct(s.belowStudents, s.studentCount), `${s.belowStudents} student${s.belowStudents === 1 ? "" : "s"} average ≤ ${state.thresholds.belowMax}`]
+      ];
+
+      els.kpiCards.innerHTML = cards.map(([label, value, sub]) => `
+        <article class="card">
+          <div class="label">${esc(label)}</div>
+          <div class="value">${esc(value)}</div>
+          <div class="sub">${esc(sub)}</div>
+        </article>
+      `).join("");
+    }
+
+    function subjectStats(records) {
+      return state.subjects.map(subject => {
+        const values = records.map(r => toNumber(r.subjects?.[subject])).filter(v => v !== null);
+        const below = values.filter(v => v <= state.thresholds.belowMax).length;
+        const meet = values.filter(v => v >= state.thresholds.meetMin).length;
+        const exceed = values.filter(v => v >= state.thresholds.exceedMin).length;
+        return {
+          subject,
+          n: values.length,
+          average: avg(values),
+          below,
+          meet,
+          exceed,
+          min: values.length ? Math.min(...values) : null,
+          max: values.length ? Math.max(...values) : null
+        };
+      }).sort((a, b) => (a.average ?? -Infinity) - (b.average ?? -Infinity));
+    }
+
+    function renderSubjectTable(records) {
+      const stats = subjectStats(records);
+      if (!stats.length) {
+        els.subjectTable.innerHTML = `<tbody><tr><td class="empty">No subject data available.</td></tr></tbody>`;
+        return;
+      }
+
+      els.subjectTable.innerHTML = `
+        <thead>
+          <tr>
+            <th class="no-sort">Subject</th>
+            <th class="num no-sort">Average</th>
+            <th class="num no-sort">N</th>
+            <th class="num no-sort">Below ≤ ${esc(state.thresholds.belowMax)}</th>
+            <th class="num no-sort">Meet ≥ ${esc(state.thresholds.meetMin)}</th>
+            <th class="num no-sort">Exceed ≥ ${esc(state.thresholds.exceedMin)}</th>
+            <th class="num no-sort">Min</th>
+            <th class="num no-sort">Max</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${stats.map(row => `
+            <tr>
+              <td>${esc(row.subject)}</td>
+              <td class="num">${fmt(row.average, 2)}</td>
+              <td class="num">${esc(row.n)}</td>
+              <td class="num">${esc(row.below)} (${pct(row.below, row.n)})</td>
+              <td class="num">${esc(row.meet)} (${pct(row.meet, row.n)})</td>
+              <td class="num">${esc(row.exceed)} (${pct(row.exceed, row.n)})</td>
+              <td class="num">${gradePill(row.min)}</td>
+              <td class="num">${gradePill(row.max)}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      `;
+    }
+
+    function renderInsights(records) {
+      if (!records.length) {
+        els.insights.innerHTML = `<div class="insight">No records match the current filters.</div>`;
+        return;
+      }
+
+      const stats = subjectStats(records);
+      const lowestSubject = stats[0];
+      const strongestSubject = [...stats].sort((a, b) => (b.average ?? -Infinity) - (a.average ?? -Infinity))[0];
+      const riskStudents = records
+        .map(record => ({ record, m: metrics(record) }))
+        .filter(x => x.m.belowCount >= 3)
+        .sort((a, b) => b.m.belowCount - a.m.belowCount || (a.m.average ?? 999) - (b.m.average ?? 999));
+
+      const riskList = riskStudents.slice(0, 5).map(x => `${x.record.studentName} (${x.record.class}, ${x.m.belowCount})`).join(", ") || "None in the current filter";
+
+      els.insights.innerHTML = `
+        <div class="insight">
+          <strong>Lowest subject average</strong>
+          <span>${lowestSubject ? `${esc(lowestSubject.subject)} at ${fmt(lowestSubject.average, 2)}` : "No subject data"}</span>
+        </div>
+        <div class="insight">
+          <strong>Strongest subject average</strong>
+          <span>${strongestSubject ? `${esc(strongestSubject.subject)} at ${fmt(strongestSubject.average, 2)}` : "No subject data"}</span>
+        </div>
+        <div class="insight">
+          <strong>Students below in 3+ subjects</strong>
+          <span>${esc(riskList)}</span>
+        </div>
+      `;
+    }
+
+    function renderStudentTable(records) {
+      els.resultCount.textContent = `${records.length} student${records.length === 1 ? "" : "s"} shown`;
+      if (!records.length) {
+        els.studentTable.innerHTML = `<tbody><tr><td class="empty">No students match the current filters.</td></tr></tbody>`;
+        return;
+      }
+
+      const sortArrow = key => state.sortKey === key ? (state.sortDir === "asc" ? " ▲" : " ▼") : "";
+
+      els.studentTable.innerHTML = `
+        <thead>
+          <tr>
+            <th data-sort="grade">Grade${sortArrow("grade")}</th>
+            <th data-sort="class">Class${sortArrow("class")}</th>
+            <th data-sort="studentName">Student Name${sortArrow("studentName")}</th>
+            ${state.subjects.map(subject => `<th class="num" data-sort="subject:${esc(subject)}">${esc(subject)}${sortArrow(`subject:${subject}`)}</th>`).join("")}
+            <th class="num" data-sort="average">Average${sortArrow("average")}</th>
+            <th class="num" data-sort="belowCount">Below Count${sortArrow("belowCount")}</th>
+            <th class="no-sort">Band</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${records.map(record => {
+            const m = metrics(record);
+            return `
+              <tr>
+                <td>${esc(record.grade)}</td>
+                <td>${esc(record.class)}</td>
+                <td>${esc(record.studentName)}</td>
+                ${state.subjects.map(subject => `<td class="num">${gradePill(record.subjects?.[subject])}</td>`).join("")}
+                <td class="num">${fmt(m.average, 2)}</td>
+                <td class="num">${esc(m.belowCount)}</td>
+                <td><span class="band ${bandClass(m.band)}">${esc(m.band)}</span></td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      `;
+
+      els.studentTable.querySelectorAll("th[data-sort]").forEach(th => {
+        th.addEventListener("click", () => {
+          const key = th.getAttribute("data-sort");
+          if (state.sortKey === key) {
+            state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+          } else {
+            state.sortKey = key;
+            state.sortDir = key === "studentName" || key === "class" ? "asc" : "desc";
+          }
+          els.sortSelect.value = state.sortKey;
+          render();
+        });
+      });
+    }
+
+    function render() {
+      state.thresholds.belowMax = Number(els.belowMax.value);
+      state.thresholds.meetMin = Number(els.meetMin.value);
+      state.thresholds.exceedMin = Number(els.exceedMin.value);
+      state.filtered = currentData();
+
+      renderCards(state.filtered);
+      renderInsights(state.filtered);
+      renderSubjectTable(state.filtered);
+      renderStudentTable(state.filtered);
+    }
+
+    function resetAfterDataLoad(records, subjects, fileName) {
+      state.records = records;
+      state.subjects = subjects;
+      state.sourceFile = fileName || "uploaded data";
+      state.sortKey = "studentName";
+      state.sortDir = "asc";
+      els.searchInput.value = "";
+      els.bandFilter.value = "all";
+      populateControls();
+      els.fileStatus.textContent = `Loaded ${records.length} students from ${state.sourceFile}`;
+      render();
+    }
+
+    function parseRows(rows) {
+      const cleanedRows = rows.filter(row => row && row.some(cell => cell !== null && cell !== undefined && cell !== ""));
+      const headerRowIndex = cleanedRows.findIndex(row =>
+        row.some(cell => String(cell ?? "").trim().toLowerCase() === "student name")
+      );
+
+      if (headerRowIndex < 1) {
+        throw new Error("Could not find the expected two-row header with 'Student Name'.");
+      }
+
+      const subjectHeader = cleanedRows[headerRowIndex - 1];
+      const fieldHeader = cleanedRows[headerRowIndex];
+
+      const gradeIdx = fieldHeader.findIndex(cell => String(cell ?? "").trim().toLowerCase() === "grade");
+      const classIdx = fieldHeader.findIndex(cell => String(cell ?? "").trim().toLowerCase() === "class");
+      const studentIdx = fieldHeader.findIndex(cell => String(cell ?? "").trim().toLowerCase() === "student name");
+
+      if (gradeIdx === -1 || classIdx === -1 || studentIdx === -1) {
+        throw new Error("Could not find Grade, Class and Student Name columns.");
+      }
+
+      const subjectColumns = [];
+      for (let i = 0; i < fieldHeader.length; i++) {
+        const field = String(fieldHeader[i] ?? "").trim().toLowerCase();
+        const subject = String(subjectHeader[i] ?? "").trim();
+        if (field === "gradeband" && subject) {
+          subjectColumns.push({ index: i, subject });
+        }
+      }
+
+      if (!subjectColumns.length) {
+        throw new Error("Could not find subject GradeBand columns.");
+      }
+
+      const parsedRecords = [];
+      for (const row of cleanedRows.slice(headerRowIndex + 1)) {
+        const grade = row[gradeIdx];
+        const className = row[classIdx];
+        const studentName = row[studentIdx];
+
+        const nameText = String(studentName ?? "").trim();
+        const classText = String(className ?? "").trim();
+        const gradeText = String(grade ?? "").trim();
+
+        if (!nameText || !classText) continue;
+        if (nameText.toLowerCase() === "total" || classText.toLowerCase() === "total" || gradeText.toLowerCase() === "total") continue;
+        if (nameText.toLowerCase().startsWith("applied filters")) continue;
+
+        const subjects = {};
+        for (const col of subjectColumns) {
+          subjects[col.subject] = toNumber(row[col.index]);
+        }
+
+        parsedRecords.push({
+          grade,
+          class: className,
+          studentName,
+          subjects
+        });
+      }
+
+      if (!parsedRecords.length) {
+        throw new Error("No student rows found after excluding totals and footer rows.");
+      }
+
+      return {
+        records: parsedRecords,
+        subjects: subjectColumns.map(c => c.subject)
+      };
+    }
+
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
+      let cell = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        const next = text[i + 1];
+
+        if (char === '"' && inQuotes && next === '"') {
+          cell += '"';
+          i++;
+        } else if (char === '"') {
+          inQuotes = !inQuotes;
+        } else if (char === "," && !inQuotes) {
+          row.push(cell);
+          cell = "";
+        } else if ((char === "\n" || char === "\r") && !inQuotes) {
+          if (char === "\r" && next === "\n") i++;
+          row.push(cell);
+          if (row.some(v => v !== "")) rows.push(row);
+          row = [];
+          cell = "";
+        } else {
+          cell += char;
+        }
+      }
+
+      row.push(cell);
+      if (row.some(v => v !== "")) rows.push(row);
+      return rows;
+    }
+
+    async function handleFileUpload(file) {
+      if (!file) return;
+
+      try {
+        const lower = file.name.toLowerCase();
+        let rows;
+
+        if (lower.endsWith(".csv")) {
+          rows = parseCSV(await file.text());
+        } else {
+          if (typeof XLSX === "undefined") {
+            throw new Error("Excel upload needs the SheetJS parser. Open the dashboard with an internet connection, or upload a CSV export instead.");
+          }
+          const buffer = await file.arrayBuffer();
+          const workbook = XLSX.read(buffer, { type: "array" });
+          const sheetName = workbook.SheetNames.includes("Export") ? "Export" : workbook.SheetNames[0];
+          rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], {
+            header: 1,
+            defval: null,
+            raw: true,
+            blankrows: false
+          });
+        }
+
+        const parsed = parseRows(rows);
+        resetAfterDataLoad(parsed.records, parsed.subjects, file.name);
+      } catch (err) {
+        console.error(err);
+        els.fileStatus.textContent = `Upload failed: ${err.message}`;
+      }
+    }
+
+    function buildKpiHtml(records) {
+      const s = calculateSummary(records);
+      return `
+        <div class="print-kpi"><div class="k">Students</div><div class="v">${esc(s.studentCount)}</div></div>
+        <div class="print-kpi"><div class="k">Average</div><div class="v">${esc(fmt(s.overallAvg, 2))}</div></div>
+        <div class="print-kpi"><div class="k">Meet+</div><div class="v">${esc(pct(s.meetingStudents, s.studentCount))}</div></div>
+        <div class="print-kpi"><div class="k">Exceeding</div><div class="v">${esc(pct(s.exceedingStudents, s.studentCount))}</div></div>
+        <div class="print-kpi"><div class="k">Below</div><div class="v">${esc(pct(s.belowStudents, s.studentCount))}</div></div>
+      `;
+    }
+
+    function subjectSummaryHtml(records) {
+      return `
+        <table>
+          <thead>
+            <tr>
+              <th>Subject</th>
+              <th class="num">Average</th>
+              <th class="num">Below</th>
+              <th class="num">Meet+</th>
+              <th class="num">Exceed</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${subjectStats(records).map(row => `
+              <tr>
+                <td>${esc(row.subject)}</td>
+                <td class="num">${fmt(row.average, 2)}</td>
+                <td class="num">${esc(row.below)} (${pct(row.below, row.n)})</td>
+                <td class="num">${esc(row.meet)} (${pct(row.meet, row.n)})</td>
+                <td class="num">${esc(row.exceed)} (${pct(row.exceed, row.n)})</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function studentRowsHtml(records) {
+      const sorted = sortRecords(records);
+      return `
+        <table>
+          <thead>
+            <tr>
+              <th>Student</th>
+              ${state.subjects.map(subject => `<th class="num">${esc(subject)}</th>`).join("")}
+              <th class="num">Average</th>
+              <th class="num">Below Count</th>
+              <th>Band</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${sorted.map(record => {
+              const m = metrics(record);
+              return `
+                <tr>
+                  <td>${esc(record.studentName)}</td>
+                  ${state.subjects.map(subject => `<td class="num">${esc(record.subjects?.[subject] ?? "—")}</td>`).join("")}
+                  <td class="num">${fmt(m.average, 2)}</td>
+                  <td class="num">${esc(m.belowCount)}</td>
+                  <td>${esc(m.band)}</td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function buildClassReports() {
+      const baseRecords = state.filtered.length ? state.filtered : currentData();
+      const grouped = new Map();
+
+      for (const record of baseRecords) {
+        const key = String(record.class);
+        if (!grouped.has(key)) grouped.set(key, []);
+        grouped.get(key).push(record);
+      }
+
+      const classes = [...grouped.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+      if (!classes.length) {
+        els.classPrintArea.innerHTML = `<section class="class-report"><p>No class reports to print.</p></section>`;
+        return;
+      }
+
+      els.classPrintArea.innerHTML = classes.map(className => {
+        const records = grouped.get(className);
+        const gradeLabel = unique(records.map(r => r.grade)).join(", ");
+        return `
+          <section class="class-report">
+            <div class="print-header">
+              <div>
+                <h1>Class Report: ${esc(className)}</h1>
+                <div>Grade ${esc(gradeLabel)} · ${esc(records.length)} student${records.length === 1 ? "" : "s"}</div>
+              </div>
+              <div class="print-meta">
+                Source: ${esc(state.sourceFile)}<br>
+                Thresholds: Below ≤ ${esc(state.thresholds.belowMax)} · Meet ≥ ${esc(state.thresholds.meetMin)} · Exceed ≥ ${esc(state.thresholds.exceedMin)}
+              </div>
+            </div>
+            <div class="print-kpis">${buildKpiHtml(records)}</div>
+            <h2 style="font-size: 12pt; margin: 8px 0 6px;">Subject KPI summary</h2>
+            ${subjectSummaryHtml(records)}
+            <h2 style="font-size: 12pt; margin: 12px 0 6px;">Student grades by subject</h2>
+            ${studentRowsHtml(records)}
+          </section>
+        `;
+      }).join("");
+    }
+
+    function printOverview() {
+      document.body.classList.remove("printing-classes");
+      document.body.classList.add("printing-overview");
+      window.print();
+    }
+
+    function printClassReports() {
+      buildClassReports();
+      document.body.classList.remove("printing-overview");
+      document.body.classList.add("printing-classes");
+      window.print();
+    }
+
+    window.addEventListener("afterprint", () => {
+      document.body.classList.remove("printing-overview", "printing-classes");
+    });
+
+    els.fileInput.addEventListener("change", event => handleFileUpload(event.target.files[0]));
+
+    [els.gradeFilter, els.classFilter, els.bandFilter].forEach(el => el.addEventListener("change", render));
+    [els.searchInput, els.belowMax, els.meetMin, els.exceedMin].forEach(el => el.addEventListener("input", render));
+
+    els.sortSelect.addEventListener("change", () => {
+      state.sortKey = els.sortSelect.value;
+      state.sortDir = state.sortKey === "studentName" || state.sortKey === "class" ? "asc" : "desc";
+      render();
+    });
+
+    els.printOverviewBtn.addEventListener("click", printOverview);
+    els.printClassesBtn.addEventListener("click", printClassReports);
+
+    populateControls();
+    render();
+  </script>
+</body>
+</html>
